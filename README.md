@@ -1,6 +1,6 @@
 # BLOOM · Where Knowledge Grows
 
-BLOOM is a single-user local RAG workbench. Ask Sprout a question, plant a document in Fern’s greenhouse, and follow its passages into the answer. Five interactive Three.js miniatures share a garden journal, persistent memory and an inspectable retrieval pipeline. The scenery, characters, lettering and interface icons are rendered from code. The frontend ships its renderer locally.
+BLOOM is a single-user local RAG workbench. Ask Sprout a question, plant a document in Fern’s greenhouse, and follow its passages into the answer. One full-screen Three.js garden connects the journal, persistent memory and retrieval pipeline. The scenery, characters, lettering and interface icons are rendered from code. The frontend ships its renderer locally.
 
 ## Run on Windows
 
@@ -28,15 +28,19 @@ For an offline installation, set `BLOOM_EMBEDDING_PATH` to a complete local copy
 
 ## Visit the garden
 
+Click the laptop to open chat. The camera follows Sprout to the desk. Use **Garden** or **Esc** to return to the overview. Your conversation, unsent draft, chat mode and document selection stay in place. Click the little notebook next to the keyboard to open conversation history.
+
 | Location | What to try |
 | --- | --- |
-| The Garden | Use General chat immediately. Send a follow-up, start a new journal, open History or switch to Document chat. Shift+Enter adds a line. |
+| Outdoor desk | Send a follow-up, start a new journal, open History or switch to Document chat. Shift+Enter adds a line. |
 | The Greenhouse | Drop PDF, TXT or DOCX files. Inspect a plant for source metadata and a text preview, select it for chat, or remove it. |
 | Memory Orchard | Introduce yourself in chat, then inspect saved facts, edit a fact, or explore which turns enter the model window. |
 | Research Pond | Inspect actual model usage, timings, retrieval scores and the steps recorded for the latest question. |
-| Garden Shed | Adjust model, context, retrieval, graphics and animation preferences. Save chunk settings before rebuilding older documents. |
+| Mushroom cottage | Adjust model, context, retrieval, graphics and animation preferences. Save chunk settings before rebuilding older documents. |
 
-Drag across the diorama or use its rotation button. All core actions are also accessible through native HTML controls. The pause control is in the header. The shed offers lightweight graphics, reduced motion and opt-in sound.
+Use the plus and minus controls to zoom. The reset button above them returns to the default view. You can also use Tab and Enter to choose a label, shortcut or menu entry. The menu works without WebGL. Pause animation from the top right or open the cottage for lightweight graphics, reduced motion and sound. Phones use full-screen panels with their own scrolling.
+
+Each planting bench holds up to 12 document pots. Each orchard grove holds up to 12 saved facts. Use the bench or grove control to cycle through larger collections. The panel always lists the entire collection. During retrieval, a gold ring marks matching pots and flowers at the desk represent retrieved passages. Expand a citation to see the actual text used for the answer.
 
 ## Terminal baseline
 

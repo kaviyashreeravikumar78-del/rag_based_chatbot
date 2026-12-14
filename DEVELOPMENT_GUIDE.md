@@ -121,7 +121,11 @@ The browser uses native ES modules. `views.js` renders the journal, planting ben
 
 `characters.js` builds each gardener from a hierarchy of joints. Moving an upper arm also moves its hand and held tool. A walking state swings opposing legs. A working pose bends the torso and moves an arm. The garden stage maps backend events to these states. Pip has independent breathing, stretching and walking motion.
 
-Location changes rebuild the miniature while keeping the conversation in application state. Dragging the scene changes the camera angle. Lightweight mode lowers drawing resolution, frame rate and shadow cost. Reduced motion and hidden-tab handling pause continuous updates. Native controls and a CSS botanical view keep the workspace usable without WebGL.
+The application keeps a single scene alive across location changes. `world/stage.js` eases an orthographic camera toward each landmark and offsets the view for the HTML panel. Raycasting and keyboard-accessible controls route to the same actions. Sprout follows a curved path to the chair. `workstation.js` animates the laptop hinge and lighting. `ambient.js` handles foliage, wildlife, clouds and ripples.
+
+`plantings.js` connects clickable models to document and fact IDs. A bench or grove shows up to 12 items at once. A retrieval event supplies the matching IDs and count for the highlighted pots and collected flowers. The source list in the journal uses passages admitted to the prompt, which may be a smaller set. Animation never gates the chat request or delays its result.
+
+Lightweight mode lowers drawing resolution, frame rate and shadow cost. Reduced motion and hidden-tab handling pause continuous updates. Native controls and CSS keep the workspace usable without WebGL.
 
 ## 11. Run, inspect and deploy locally
 

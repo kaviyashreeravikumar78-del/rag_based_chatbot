@@ -1,51 +1,12 @@
-import { icon } from './icons.js';
+﻿import { icon } from './icons.js';
 import { escapeHtml as e, markdown } from './services.js';
 export const places = {
-  garden: {
-    name: 'The Garden',
-    nav: 'Garden',
-    icon: 'garden',
-    keeper: 'Sprout & Pip',
-    description: 'Every question is a little seed of knowledge.',
-    action: 'Ask Sprout',
-    target: 'ask',
-  },
-  greenhouse: {
-    name: 'The Greenhouse',
-    nav: 'Greenhouse',
-    icon: 'house',
-    keeper: 'Fern',
-    description: 'Plant a document. Grow a collection you can ask about.',
-    action: 'Plant a document',
-    target: 'upload',
-  },
-  orchard: {
-    name: 'Memory Orchard',
-    nav: 'Orchard',
-    icon: 'tree',
-    keeper: 'Moss',
-    description: 'Tend the things you want your garden to remember.',
-    action: 'Inspect memory',
-    target: 'workspace',
-  },
-  pond: {
-    name: 'Research Pond',
-    nav: 'Pond',
-    icon: 'pond',
-    keeper: 'Sprout & Pip',
-    description: 'Follow a question from its first ripple to its answer.',
-    action: 'Trace a question',
-    target: 'journey',
-  },
-  shed: {
-    name: 'Garden Shed',
-    nav: 'Shed',
-    icon: 'shed',
-    keeper: 'Sprout',
-    description: 'Set up the tools that keep your garden growing.',
-    action: 'Adjust settings',
-    target: 'workspace',
-  },
+  garden: { name: 'Garden overview', icon: 'garden' },
+  chat: { name: 'Chat with Sprout', icon: 'chat' },
+  greenhouse: { name: 'Greenhouse', icon: 'house' },
+  orchard: { name: 'Memory Orchard', icon: 'tree' },
+  pond: { name: 'Research Pond', icon: 'pond' },
+  shed: { name: 'Garden Cottage', icon: 'settings' },
 };
 export function button(action, label, symbol, cl = 'secondary', extra = '') {
   return (
@@ -72,37 +33,6 @@ const head = (title, symbol, tools = '') =>
   '</h2></div>' +
   tools +
   '</div>';
-export function side(s) {
-  const link = (name, desc) =>
-    '<a class="trail" href="#' +
-    name +
-    '"><span class="stamp">' +
-    icon(places[name].icon, 21) +
-    '</span><span><strong>' +
-    places[name].name +
-    '</strong><small>' +
-    desc +
-    '</small></span>' +
-    icon('chev', 14) +
-    '</a>';
-  return (
-    '<aside class="side"><div class="side-title">' +
-    icon('book', 21) +
-    '<h2>Garden almanac</h2></div><div class="ledger">' +
-    [
-      [s.metrics.indexed_documents, 'Documents'],
-      [s.metrics.saved_memories, 'Memories'],
-      [s.sessions.length, 'Journals'],
-    ]
-      .map(([v, label]) => '<div><strong>' + e(v ?? '—') + '</strong><small>' + label + '</small></div>')
-      .join('') +
-    '</div><div class="section-mark">Around the garden</div>' +
-    link('greenhouse', 'Plant and explore documents') +
-    link('orchard', 'Tend your saved memories') +
-    link('pond', 'Follow the RAG journey') +
-    '</aside>'
-  );
-}
 export function sources(items = []) {
   if (!items.length) return '';
   return (
@@ -278,7 +208,15 @@ export function orchard(s) {
   return (
     '<section class="panel">' +
     head('Memory notebook', 'memory', button('history', 'Sessions', 'clock', 'text-button')) +
-    '<div class="body"><h3>Saved fact trees</h3><div class="entries">' +
+    '<div class="body"><div class="row between"><h3>Saved fact trees</h3>' +
+    (s.facts.length > 12
+      ? button(
+          'next-grove',
+          'Grove ' + (s.grove + 1) + ' of ' + Math.ceil(s.facts.length / 12),
+          'rotate',
+        )
+      : '') +
+    '</div><div class="entries">' +
     (s.facts.length
       ? s.facts
           .map(
@@ -296,14 +234,16 @@ export function orchard(s) {
           .join('')
       : '<p class="empty">Introduce yourself in the garden. Moss can save a name or preference for later conversations.</p>') +
     '</div><h3>Sliding context window</h3><p class="help">Move through this journal to see which complete turns fit. Saved facts stay available at every position.</p><label class="field">' +
+    '<span id="window-label">' +
     e(title) +
+    '</span>' +
     '<input type="range" min="0" max="' +
     turns +
     '" value="' +
     span +
     '" id="window-slider" ' +
     (!turns ? 'disabled' : '') +
-    '></label><div class="window-bar">' +
+    '></label><div id="window-preview"><div class="window-bar">' +
     Array.from({ length: Math.min(span, 60) }, (_, i) => {
       const n = Math.max(0, span - 60) + i;
       return '<span class="' + (n >= start ? 'current' : '') + '">Turn ' + (n + 1) + '</span>';
@@ -313,7 +253,7 @@ export function orchard(s) {
       .slice(start * 2, span * 2)
       .map((m) => message(m, 0, false))
       .join('') +
-    '<details><summary>Rolling summary</summary><p>' +
+    '</div><details><summary>Rolling summary</summary><p>' +
     e(ctx.summary || 'A summary grows as older turns leave the window.') +
     '</p></details><details><summary>Full conversation history · ' +
     full.length +

@@ -1,60 +1,44 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f5f3e8" />
-    <title>BLOOM · Where Knowledge Grows</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#e7e9d1" />
+    <title>Bloom · Where Knowledge Grows</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <a class="skip" href="#desk">Skip to workspace</a>
-    <header>
-      <div class="mast">
-        <a href="#garden" class="brand" aria-label="Bloom garden"
-          ><span class="seal" id="brand-leaf"></span
-          ><span class="wordmark">Bloom<span class="brand-period">.</span></span></a
+    <main id="garden" aria-label="Bloom garden">
+      <div id="stage" role="group" aria-label="Interactive garden"></div>
+      <div id="pins" aria-label="Visit a location"></div>
+      <header class="hud">
+        <a class="brand" href="#garden" aria-label="Bloom garden"
+          ><span id="brand-leaf"></span><span class="wordmark">Bloom<span>.</span></span></a
         >
-        <nav id="nav" aria-label="Garden locations"></nav>
-        <button
-          id="motion"
-          class="circle"
-          title="Pause garden animation"
-          aria-label="Pause garden animation"
-        ></button>
-      </div>
-    </header>
-    <main>
-      <section class="hero" aria-labelledby="place-title">
-        <div class="hero-inner">
-          <div class="intro">
-            <span class="ground-label"><i></i> Botanical workspace</span>
-            <h1 id="place-title">The Garden</h1>
-            <p id="place-description">Every question is a little seed of knowledge.</p>
-            <div id="hero-actions"></div>
-          </div>
-          <div id="stage">
-            <div class="paper-garden" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-          </div>
-          <div class="view-tools">
-            <span id="keeper"></span
-            ><button
-              class="circle"
-              id="turn"
-              aria-label="Rotate miniature"
-              title="Rotate miniature"
-            ></button>
-          </div>
+        <div class="tools">
+          <button id="motion" class="round" aria-label="Pause garden animation"></button>
+          <button id="reset" class="round" aria-label="Reset camera" title="Reset camera"></button>
+          <button
+            id="menu"
+            class="round"
+            aria-label="Garden menu"
+            title="Garden menu"
+            aria-controls="nav"
+            aria-expanded="false"
+          ></button>
         </div>
+        <nav hidden id="nav" aria-label="Garden locations"></nav>
+      </header>
+      <div id="dock" aria-label="Quick access"></div>
+      <div id="zoom" aria-label="Camera zoom"></div>
+      <div id="tooltip" hidden></div>
+      <section id="workspace" aria-label="Garden workspace" hidden>
+        <button id="return" type="button" aria-label="Return to garden"></button>
+        <div id="desk" tabindex="-1"></div>
       </section>
-      <div class="workspace" id="desk" tabindex="-1"></div>
     </main>
-    <footer>
-      <span class="foot-brand">Bloom.</span><span>Where Knowledge Grows.</span
-      ><a href="#shed">Garden settings</a>
-    </footer>
-    <dialog id="dialog">
+    <dialog id="dialog" aria-labelledby="dialog-title">
       <div class="dialog-top">
         <h2 id="dialog-title"></h2>
         <button class="circle" id="close-dialog" aria-label="Close dialog"></button>

@@ -1,6 +1,6 @@
-import { api, stream, escapeHtml as e } from './services.js';
+﻿import { api, stream, escapeHtml as e } from './services.js';
 import { icon } from './icons.js';
-import { places, button, side, journal, greenhouse, orchard, pond, shed } from './views.js';
+import { places, button, journal, greenhouse, orchard, pond, shed } from './views.js';
 
 const $ = (sel) => document.querySelector(sel);
 const state = {
@@ -12,6 +12,7 @@ const state = {
   context: {},
   docs: [],
   bench: 0,
+  grove: 0,
   facts: [],
   metrics: {},
   settings: {},
@@ -24,9 +25,10 @@ const state = {
   slider: null,
   ready: false,
 };
-const views = { garden: journal, greenhouse, orchard, pond, shed };
+const views = { chat: journal, greenhouse, orchard, pond, shed };
 let stage,
   stageKey = '',
+  currentView,
   noticeTimer,
   modelRequest = 0;
 function notice(text) {
@@ -37,51 +39,169 @@ function notice(text) {
     $('#notice').hidden = true;
   }, 5400);
 }
-function render() {
-  const { place } = state,
-    p = places[place];
-  $('#nav').innerHTML = Object.entries(places)
-    .map(
-      ([key, v]) =>
-        '<a href="#' +
-        key +
-        '" class="' +
-        (place === key ? 'active' : '') +
-        '" ' +
-        (place === key ? 'aria-current="page"' : '') +
-        '>' +
-        icon(v.icon, 17) +
-        v.nav +
-        '</a>',
-    )
-    .join('');
-  document.title = p.name + ' · BLOOM';
-  document.body.dataset.place = place;
-  $('#place-title').textContent = p.name;
-  $('#place-description').textContent = p.description;
-  $('#hero-actions').innerHTML = button(
-    p.target,
-    p.action,
-    place === 'garden' ? 'chat' : p.icon,
-    'primary',
-  );
-  $('#keeper').textContent = p.keeper;
-  $('#desk').innerHTML = views[place](state) + side(state);
+const pins = $('#pins'),
+  workspace = $('#workspace'),
+  menu = $('#nav');
+const names = {
+  chat: 'Chat with Sprout',
+  shed: 'Settings',
+  greenhouse: 'Greenhouse',
+  orchard: 'Memory Orchard',
+  pond: 'Research Pond',
+};
+pins.innerHTML = Object.entries(names)
+  .map(
+    ([key, label]) =>
+      '<a href="#' +
+      key +
+      '" class="pin" data-pin="' +
+      key +
+      '">' +
+      icon(places[key].icon, 17) +
+      label +
+      '</a>',
+  )
+  .join('');
+menu.innerHTML =
+  Object.entries(places)
+    .map(([key, p]) => '<a href="#' + key + '">' + icon(p.icon) + p.name + '</a>')
+    .join('') +
+  button('history', 'Garden journal', 'book', 'menu-item') +
+  button('sprout', 'Meet Sprout', 'sprout', 'menu-item') +
+  button('pip', 'Play with Pip', 'leaf', 'menu-item');
+$('#dock').innerHTML =
+  '<a href="#chat">' +
+  icon('chat', 19) +
+  'Chat</a><a href="#greenhouse">' +
+  icon('file', 18) +
+  'Documents</a>' +
+  button('history', 'Journal', 'book', 'journal-link');
+$('#zoom').innerHTML =
+  button('zoom-out', 'Zoom out', 'minus', 'round') + button('zoom-in', 'Zoom in', 'plus', 'round');
+$('#menu').innerHTML = icon('menu', 20);
+$('#reset').innerHTML = icon('rotate', 19);
+$('#return').innerHTML = icon('close', 16) + ' Garden';
+function toggleMenu(open) {
+  menu.hidden = !open;
+  $('#menu').setAttribute('aria-expanded', String(open));
+}
+function overview() {
+  stage?.zoom(0);
+  location.hash = 'garden';
+  toggleMenu(false);
+}
+$('#reset').onclick = overview;
+$('#return').onclick = overview;
+$('#menu').onclick = () => toggleMenu(menu.hidden);
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('#menu')) toggleMenu(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || $('#dialog').open) return;
+  if (!menu.hidden) {
+    toggleMenu(false);
+    $('#menu').focus();
+  } else if (state.place !== 'garden') overview();
+});
+function activate(action, item) {
+  if (action === 'history') return history();
+  if (action === 'doc') return doc(item.id).catch((err) => notice(err.message));
+  if (action === 'fact') return fact(item.id);
+  if (action === 'sprout')
+    return modal(
+      'Hello, I’m Sprout!',
+      '<p>' +
+        (state.docs.length
+          ? 'I can help you explore the documents in your greenhouse.'
+          : 'What shall we grow today? Ask me a question, or bring a document into the greenhouse.') +
+        '</p>' +
+        button('start-chat', 'Start chatting', 'chat', 'primary'),
+    );
+  if (action === 'pip') {
+    stage?.play();
+    notice('Pip is happy to see you.');
+    return;
+  }
+  location.hash = action;
+}
+function updateMotion() {
   const motion = state.settings.animations !== false;
   $('#motion').innerHTML = icon(motion ? 'pause' : 'play', 15);
   $('#motion').title = $('#motion').ariaLabel = motion
     ? 'Pause garden animation'
     : 'Resume garden animation';
   document.body.dataset.motion = state.settings.reduced_motion || !motion ? 'off' : 'on';
+}
+function render() {
+  const { place } = state;
+  const changed = currentView !== place;
+  const open = place !== 'garden';
+  document.title = places[place].name + ' · Bloom';
+  document.body.dataset.place = place;
+  const animate =
+    changed &&
+    currentView &&
+    state.settings.animations !== false &&
+    !state.settings.reduced_motion &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pin = document.querySelector('[data-pin="' + place + '"]');
+  const source = pin?.getBoundingClientRect();
+  if (changed) {
+    workspace.getAnimations().forEach((a) => a.cancel());
+    workspace.inert = !open;
+    if (open) {
+      workspace.hidden = false;
+      const x = source?.width ? source.left + source.width * 0.5 : innerWidth * 0.35;
+      const y = source?.width ? source.bottom + (place === 'chat' ? 38 : 0) : innerHeight * 0.5;
+      workspace.style.transformOrigin =
+        x - workspace.offsetLeft + 'px ' + (y - workspace.offsetTop) + 'px';
+      if (animate)
+        workspace.animate(
+          [
+            { transform: 'scale(.17)', opacity: 0 },
+            { transform: 'scale(1)', opacity: 1 },
+          ],
+          { duration: 495, easing: 'cubic-bezier(.2,.69,.23,1)' },
+        );
+    } else if (animate) {
+      const closing = workspace.animate(
+        [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(.44)', opacity: 0 },
+        ],
+        { duration: 280, easing: 'ease-in' },
+      );
+      closing.onfinish = () => {
+        if (state.place === 'garden') workspace.hidden = true;
+      };
+    } else workspace.hidden = true;
+  }
+  pins.hidden = open;
+  $('#zoom').hidden = open;
+  $('#dock').hidden = open;
+  if (open) {
+    $('#desk').innerHTML = views[place](state);
+    if (changed) {
+      $('#desk').scrollTop = 0;
+      $('#return').focus({ preventScroll: true });
+      if (place === 'chat') scrollMessages();
+    }
+  } else if (currentView && changed) {
+    document.querySelector('[data-pin="' + currentView + '"]')?.focus({ preventScroll: true });
+  }
+  currentView = place;
+  updateMotion();
   const key = JSON.stringify([
     place,
     state.bench,
+    state.grove,
     state.docs.map((v) => v.id),
-    state.facts.map((v) => v.id),
+    state.facts.map((v) => [v.id, v.text || v.value]),
   ]);
   if (stage && stageKey !== key) {
     const offset = place === 'greenhouse' ? state.bench * 12 : 0;
-    stage.rebuild(place, state.docs.slice(offset), state.facts);
+    stage.visit(place);
+    stage.sync(state.docs.slice(offset), state.facts.slice(place === 'orchard' ? state.grove * 12 : 0));
     stageKey = key;
   }
 }
@@ -94,6 +214,7 @@ async function refresh() {
     ['/sessions', '/documents', '/facts', '/metrics', '/settings'].map((path) => api(path)),
   );
   Object.assign(state, { sessions, docs, facts, metrics, settings });
+  if (state.grove * 12 >= facts.length) state.grove = 0;
   if (state.bench * 12 >= docs.length) state.bench = 0;
   state.selection = state.selection.filter((id) => docs.some((d) => d.id === id));
   stage?.configure(settings);
@@ -102,6 +223,7 @@ async function loadSession(id) {
   const [messages, context] = id
     ? await Promise.all([api('/sessions/' + id + '/messages'), api('/sessions/' + id + '/context')])
     : [[], {}];
+  if (state.session !== id) stage?.event('session_changed');
   Object.assign(state, { session: id, messages, context, slider: null });
   if (id) localStorage.setItem('bloom.journal', id);
   else localStorage.removeItem('bloom.journal');
@@ -248,7 +370,8 @@ const verbs = {
 function processing(ev) {
   stage?.event(ev.event, ev);
   if (verbs[ev.event]) {
-    state.status = verbs[ev.event];
+    state.status =
+      ev.event === 'retrieval_completed' && !ev.count ? 'No matching passages found.' : verbs[ev.event];
     const status = $('.activity');
     if (status) status.textContent = state.status;
   }
@@ -301,7 +424,10 @@ async function send() {
     if (!answered) throw Error('The response ended before an answer arrived.');
   } catch (err) {
     state.error = err.message;
-    if (!answered) state.draft = q;
+    if (!answered) {
+      state.draft = q;
+      stage?.event('operation_failed');
+    }
   } finally {
     try {
       await refresh();
@@ -313,7 +439,7 @@ async function send() {
     state.status = '';
     render();
     scrollMessages();
-    if (state.place === 'garden') $('#question')?.focus({ preventScroll: true });
+    if (state.place === 'chat') $('#question')?.focus({ preventScroll: true });
   }
 }
 async function upload(files) {
@@ -336,6 +462,7 @@ async function upload(files) {
   } catch (err) {
     state.error = err.message;
     notice(err.message);
+    stage?.event('operation_failed');
   } finally {
     state.busy = false;
     state.status = '';
@@ -355,18 +482,17 @@ picker.addEventListener('change', () => {
 });
 async function act(action, node) {
   const id = node.dataset.id;
-  if (action === 'workspace') {
-    $('#desk').focus();
-    $('#desk').scrollIntoView();
+  if (action === 'zoom-in' || action === 'zoom-out') {
+    stage?.zoom(action === 'zoom-in' ? 0.12 : -0.12);
     return;
   }
-  if (action === 'journey') {
-    $('#journey')?.focus();
-    $('#journey')?.scrollIntoView();
+  if (action === 'start-chat') {
+    close();
+    location.hash = 'chat';
     return;
   }
-  if (action === 'ask') {
-    $('#question')?.focus();
+  if (action === 'sprout' || action === 'pip') {
+    activate(action);
     return;
   }
   if (action === 'history') {
@@ -397,6 +523,11 @@ async function act(action, node) {
     picker.click();
     return;
   }
+  if (action === 'next-grove') {
+    state.grove = (state.grove + 1) % Math.ceil(state.facts.length / 12);
+    render();
+    return;
+  }
   if (action === 'next-bench') {
     state.bench = (state.bench + 1) % Math.ceil(state.docs.length / 12);
     render();
@@ -418,6 +549,7 @@ async function act(action, node) {
   }
   if (action === 'open-session') {
     await loadSession(id);
+    location.hash = 'chat';
     state.draft = '';
     state.error = '';
     close();
@@ -429,8 +561,8 @@ async function act(action, node) {
     state.mode = 'document';
     state.selection = [id];
     close();
-    if (state.place === 'garden') render();
-    else location.hash = 'garden';
+    if (state.place === 'chat') render();
+    else location.hash = 'chat';
     return;
   }
   const deletes = {
@@ -470,6 +602,7 @@ async function act(action, node) {
   }
   if (action === 'confirm-remove') {
     await api(node.dataset.path, 'DELETE');
+    if (node.dataset.path.startsWith('/documents/')) stage?.event('session_changed');
     close();
     await refresh();
     await loadSession(
@@ -507,8 +640,11 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'question') state.draft = ev.target.value;
   if (ev.target.id === 'window-slider') {
     state.slider = Number(ev.target.value);
-    render();
-    $('#window-slider')?.focus();
+    const fresh = document.createElement('template');
+    fresh.innerHTML = orchard(state);
+    for (const selector of ['#window-label', '#window-preview']) {
+      $(selector).replaceWith(fresh.content.querySelector(selector));
+    }
   }
 });
 document.addEventListener('change', (ev) => {
@@ -562,10 +698,10 @@ document.addEventListener('submit', async (ev) => {
         text: new FormData(ev.target).get('text'),
       });
       close();
+      stage?.event('memory_saved');
       await refresh();
       await loadSession(state.session);
       render();
-      stage?.event('memory_saved');
       notice('Memory updated.');
     }
   } catch (err) {
@@ -583,15 +719,16 @@ for (const name of ['dragover', 'dragleave', 'drop'])
 $('#close-dialog').innerHTML = icon('close', 16);
 $('#close-dialog').onclick = close;
 $('#brand-leaf').innerHTML = icon('sprout', 33);
-$('#turn').innerHTML = icon('rotate', 15);
-$('#turn').onclick = () => stage?.turn(1);
+
 $('#motion').onclick = async () => {
   try {
     state.settings = await api('/settings', 'PATCH', {
       animations: state.settings.animations === false,
     });
     stage?.configure(state.settings);
-    render();
+    if (state.place === 'shed')
+      $('#settings-form').elements.animations.checked = state.settings.animations;
+    updateMotion();
   } catch (err) {
     notice(err.message);
   }
@@ -600,22 +737,21 @@ window.addEventListener('hashchange', route);
 route();
 import('./world/stage.js')
   .then(({ createStage }) => {
-    stage = createStage($('#stage'), (place, item) => {
-      if (place === 'greenhouse') doc(item.id).catch((err) => notice(err.message));
-      else fact(item.id);
-    });
+    stage = createStage($('#stage'), activate);
     stage.configure(state.settings);
     render();
   })
   .catch(() => {
-    $('#turn').hidden = true;
-    $('#keeper').textContent = 'Botanical paper view';
+    document.body.classList.add('fallback');
+    $('#stage').textContent = 'Bloom';
+    $('#zoom').hidden = true;
   });
 try {
   await refresh();
   const last = localStorage.getItem('bloom.journal');
   await loadSession(state.sessions.find((x) => x.id === last)?.id || state.sessions[0]?.id || null);
   state.ready = true;
+  document.body.dataset.ready = 'true';
   render();
   if (state.place === 'shed') loadModels();
 } catch (err) {

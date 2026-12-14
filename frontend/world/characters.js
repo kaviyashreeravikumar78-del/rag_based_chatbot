@@ -1,4 +1,4 @@
-import { group, ball, shape, box, branch, batch, flower } from './clay.js';
+﻿import { group, ball, shape, box, branch, batch, flower } from './clay.js';
 
 const palettes = {
   Sprout: ['#bf845f', '#46332b', '#708455', '#d2a452', '#536c50'],
@@ -63,21 +63,19 @@ export function gardener(parent, name, x, z) {
     for (let i = 0; i < 3; i++)
       flower(gift, (i - 1) * 0.063, 0, 0, 0.46, ['#d98d7d', '#e2b453', '#e9ddbd'][i]);
   batch(gift);
-  const homeX = x;
   return {
     root,
     name,
-    update(t, state) {
+    update(t, state, seated = false, carrying = false) {
       const walk = ['walking', 'collecting', 'carrying'].includes(state);
       const stride = walk ? Math.sin(t * 7) : 0;
-      root.position.x = homeX + (walk ? Math.sin(t * 0.8) * 0.36 : 0);
       body.position.y =
         Math.sin(t * (walk ? 7 : 2)) * (walk ? 0.032 : 0.012) +
         (state === 'celebrating' ? Math.abs(Math.sin(t * 6)) * 0.14 : 0);
       head.rotation.z = state === 'thinking' ? 0.13 + Math.sin(t * 2) * 0.03 : Math.sin(t * 1.7) * 0.025;
       body.rotation.x = state === 'working' ? 0.18 + Math.sin(t * 4) * 0.08 : 0;
-      legs[0].rotation.x = stride * 0.38;
-      legs[1].rotation.x = -stride * 0.38;
+      legs[0].rotation.x = seated ? -1.12 : stride * 0.38;
+      legs[1].rotation.x = seated ? -1.12 : -stride * 0.38;
       arms[0].rotation.x = stride * 0.32;
       arms[1].rotation.x =
         state === 'presenting'
@@ -88,8 +86,17 @@ export function gardener(parent, name, x, z) {
               ? -0.6 + Math.sin(t * 4) * 0.27
               : -stride * 0.32;
       arms[0].rotation.z = state === 'celebrating' ? -1.6 : 0;
-      gift.visible =
-        name !== 'Sprout' || ['collecting', 'carrying', 'presenting', 'celebrating'].includes(state);
+      if (seated && state === 'collecting') {
+        body.rotation.y = 0.6;
+        arms[1].rotation.x = -1.35 + Math.cos(t * 5) * 0.19;
+      } else body.rotation.y = state === 'presenting' ? -0.59 : 0;
+      if (seated && ['working', 'typing', 'idle'].includes(state)) {
+        const motion = state === 'idle' ? 0 : Math.sin(t * 14) * 0.18;
+        arms[0].rotation.x = -1.27 + motion;
+        arms[1].rotation.x = -1.27 - motion;
+        body.rotation.x = 0.12;
+      }
+      gift.visible = name !== 'Sprout' || (carrying && ['carrying', 'presenting'].includes(state));
     },
   };
 }
@@ -97,10 +104,11 @@ export function fieldmouse(p, x, z) {
   const g = group(p, x, 0.08, z);
   ball(g, '#ab744f', 0, 0.23, 0, 0.24, 0.23, 0.32);
   ball(g, '#c58d64', 0, 0.44, 0.18, 0.215, 0.21, 0.2);
+  const eyes = group(p);
   for (const s of [-1, 1]) {
     ball(g, '#af7959', s * 0.167, 0.61, 0.16, 0.104, 0.14, 0.062, 0, 0, -s * 0.3);
     ball(g, '#d79b8b', s * 0.168, 0.617, 0.207, 0.071, 0.09, 0.027, 0, 0, -s * 0.3);
-    ball(g, '#312b24', s * 0.089, 0.45, 0.354, 0.025, 0.031, 0.018);
+    ball(eyes, '#312b24', s * 0.089, 0.45, 0.354, 0.025, 0.031, 0.018);
     ball(g, '#aa7451', s * 0.15, 0.08, 0.15, 0.08, 0.068, 0.12);
   }
   ball(g, '#d4a487', 0, 0.391, 0.36, 0.085, 0.068, 0.094);
@@ -108,13 +116,27 @@ export function fieldmouse(p, x, z) {
   branch(g, '#a47766', [0, 0.17, -0.23], [0.19, 0.065, -0.48], 0.028);
   branch(g, '#a47766', [0.19, 0.065, -0.48], [0.33, 0.1, -0.52], 0.022);
   batch(g);
+  batch(eyes);
+  g.add(eyes);
+  let step = 0,
+    last = 0;
   return {
+    root: g,
     update(t, state) {
-      const resting = Math.floor(t / 13) % 3 === 0;
-      g.scale.y = resting ? 0.86 + Math.sin(t * 2) * 0.025 : 1 + Math.sin(t * 2.7) * 0.021;
-      g.rotation.y = 0.36 + Math.sin(t * 0.75) * 0.18;
+      const resting = state === 'resting' || (state === 'idle' && t % 18 > 11);
+      eyes.scale.y = resting ? 0.19 : 1;
+      eyes.position.y = 0.45 * (1 - eyes.scale.y);
+      if (!resting && state === 'idle') step += t - last;
+      last = t;
+      g.scale.y = resting ? 0.68 + Math.sin(t * 2) * 0.025 : 1 + Math.sin(t * 2.7) * 0.021;
+      g.rotation.y = resting ? 0.36 : Math.cos(step * 0.55) * 1.19;
       g.position.y = 0.07 + (state === 'celebrating' ? Math.abs(Math.sin(t * 7)) * 0.16 : 0);
-      g.position.x = x + (!resting ? Math.sin(t * 0.52) * 0.18 : 0);
+      g.position.x = x + Math.sin(step * 0.55) * 0.68;
+      g.position.z = z + Math.cos(step * 0.55) * 0.28 - 0.39;
+      if (state === 'stretching') {
+        g.scale.y = 0.74;
+        g.scale.z = 1.27;
+      } else g.scale.z = 1;
     },
   };
 }

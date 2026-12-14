@@ -1,4 +1,4 @@
-import { T, group, shape, ball, box, branch, flower, plant, seed, batch, glaze } from './clay.js';
+﻿import { T, group, shape, ball, box, branch, flower, plant, seed, batch, glaze } from './clay.js';
 
 const leaves = ['#526d45', '#769155', '#668448', '#899e60', '#97ad70'];
 const petals = ['#e7b343', '#d88369', '#eee4bd', '#a293b1', '#dda995'];
@@ -115,15 +115,15 @@ function cottage(p, x, z, s) {
   for (let i = 0; i < 31; i++) {
     const a = i * 2.4,
       h = (i % 5) / 5;
-    const radius = 1.45 - h * 1.2;
+    const radius = 1.44 - h * 1.11;
     const dot = ball(
       g,
       i % 3 ? '#e5bb91' : '#f4d2a8',
       Math.cos(a) * radius,
-      1.97 + h * 1.15,
+      2.104 + h * 1.11,
       Math.sin(a) * radius,
       0.082 + (i % 3) * 0.034,
-      0.036,
+      0.058,
       0.11,
     );
     dot.rotation.z = -Math.cos(a) * 0.7;
@@ -256,194 +256,343 @@ function fence(p, x, z, count, angle = 0) {
   for (const h of [0.29, 0.58])
     box(g, '#c4ac86', (count - 1) * 0.215, h, 0, (count - 1) * 0.43, 0.074, 0.076);
 }
-function shed(p) {
-  const g = group(p, 0, 0.02, -0.65);
-  box(g, '#bd9a74', 0, 1, 0, 3.4, 2, 1.8);
-  for (let i = -6; i <= 6; i++) box(g, '#aa8662', i * 0.25, 1, 0.91, 0.025, 1.97, 0.03);
-  for (const side of [-1, 1]) {
-    box(g, '#997457', 0, 2.3, side * 0.49, 3.82, 0.18, 1.36, side * 0.53);
-    for (let i = 0; i < 14; i++)
-      box(
-        g,
-        i % 2 ? '#ac8062' : '#b78968',
-        -1.77 + i * 0.27,
-        2.37,
-        side * 0.49,
-        0.25,
-        0.11,
-        1.34,
-        side * 0.53,
-      );
-  }
-  box(g, '#738673', -0.68, 0.73, 0.94, 0.82, 1.46, 0.1);
-  windowBox(g, 0.63, 1.17, 0.93);
-  for (let i = 0; i < 4; i++) plant(g, -1.32 + i * 0.82, 0, 1.4, 0.72);
-  const bench = group(g, 1.93, 0, 0.68);
-  box(bench, '#bb9068', 0, 0.68, 0, 1.06, 0.11, 0.58);
-  for (const x of [-0.4, 0.4])
-    for (const z of [-0.2, 0.2]) box(bench, '#926b4c', x, 0.33, z, 0.1, 0.66, 0.1);
-  plant(bench, 0, 0.74, 0, 0.6);
-}
-export function buildScenery(root, place) {
-  const r = seed(281),
-    s = group(root),
-    land = '#9aa46e';
-  // Flattened, softly bevelled clay plinth with visible layers of soil and turf.
-  for (const [y, width, height, depth, c] of [
-    [-0.48, 6.23, 0.58, 3.35, '#aa8460'],
-    [-0.28, 6.34, 0.47, 3.46, '#b79770'],
-    [-0.14, 6.39, 0.38, 3.52, land],
-  ]) {
-    ball(s, c, 0, y, 0, width, height, depth);
-  }
-  for (let i = 0; i < 80; i++) {
-    const a = r() * 6.28,
-      rx = 5.9 + r() * 0.33,
-      rz = 3.11 + r() * 0.2;
-    ball(
-      s,
-      i % 3 ? '#a5a875' : '#82935f',
-      Math.cos(a) * rx,
-      -0.1,
-      Math.sin(a) * rz,
-      0.18 + r() * 0.21,
-      0.13 + r() * 0.08,
-      0.2,
-    );
-  }
-  const path = new T.CatmullRomCurve3([
-    new T.Vector3(-0.8, 0.2, -0.1),
-    new T.Vector3(-0.94, 0.2, 1.08),
-    new T.Vector3(-0.38, 0.2, 1.91),
-    new T.Vector3(1.24, 0.13, 2.6),
-    new T.Vector3(1.91, 0.01, 3.12),
-  ]);
-  for (let i = 0; i < 23; i++) {
-    const v = path.getPoint(i / 22);
-    ball(
-      s,
-      i % 3 ? '#d4be95' : '#cfb58c',
-      v.x,
-      v.y,
-      v.z,
-      0.47,
-      0.073,
-      0.24,
-      0,
-      Math.sin(i * 0.33) * 0.48,
-    );
-  }
-  if (place === 'garden') {
-    cottage(s, -1.23, -0.5, 1.06);
-    greenhouse(s, 2.05, -1.47, 0.93);
-    pool(s, 2.84, 0.96, 0.91);
-    tree(s, -3.24, -1.18, 1.03, r);
-    tree(s, 4.26, -0.88, 0.8, r);
-  } else if (place === 'greenhouse') {
-    greenhouse(s, 0.0, -0.56, 1.59);
-    greenhouse(s, 3.18, -0.98, 0.82);
-    tree(s, -3.76, -0.7, 0.93, r);
-    for (let i = 0; i < 5; i++)
-      shape(s, 'pot', '#be8264', -2.3 + i * 0.95, 0.25, 1.64, 0.26, 0.38, 0.26);
-  } else if (place === 'orchard') {
-    tree(s, -2.32, -0.75, 1.11, r, true);
-    tree(s, 0.36, -1.86, 0.98, r, true);
-    tree(s, 3.2, -0.48, 1.13, r, true);
-    box(s, '#a68363', 1.24, 0.55, 0.77, 1.55, 0.13, 0.56);
-    for (const x of [0.63, 1.84]) box(s, '#886c52', x, 0.31, 0.77, 0.16, 0.55, 0.44);
-    box(s, '#a0604b', 1.38, 0.67, 0.78, 0.52, 0.08, 0.34, 0, -0.2);
-  } else if (place === 'pond') {
-    pool(s, 0.55, 0.02, 1.83);
-    tree(s, -3.04, -1.3, 1.12, r);
-    greenhouse(s, 2.91, -1.57, 0.71);
-    const stand = group(s, -2.18, 0.2, 1.28);
-    for (let i = 0; i < 3; i++)
-      branch(
-        stand,
-        '#96754e',
-        [0, 1.1, 0],
-        [0.32 * Math.cos(i * 2.1), 0, 0.32 * Math.sin(i * 2.1)],
-        0.045,
-      );
-    branch(stand, '#b09761', [-0.28, 1.02, -0.14], [0.41, 1.4, 0.23], 0.115);
-  } else {
-    shed(s);
-    tree(s, -3.2, -1.29, 1.04, r);
-    fir(s, 3.49, -0.99, 1.28, '#73865c');
-  }
-  fir(s, -4.6, -0.42, 0.86, '#83916b');
-  fir(s, 0.2, -2.58, 1.3, '#7e936c');
-  fir(s, 4.75, -0.25, 0.78, '#91a376');
-  fence(s, -4.4, 0.69, 5, -0.17);
-  fence(s, 2.5, -2.08, 5, -0.18);
-  // Small edge stones, grass blades and a path lantern anchor the set to the turf.
-  for (let i = 0; i < 44; i++) {
-    const a = i * 2.3999,
-      x = Math.cos(a) * (3.0 + r() * 2.7),
-      z = Math.sin(a) * (1.7 + r() * 1.18);
-    for (let j = 0; j < 3; j++)
+
+// A continuous strip follows the curve, so the path stays smooth at any zoom.
+function trail(parent, points, width, rng) {
+  const curve = new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0.025, z)));
+  const vertices = [],
+    indices = [];
+  for (let i = 0; i <= 60; i++) {
+    const p = curve.getPoint(i / 60),
+      tangent = curve.getTangent(i / 60);
+    const w = width * (1 + 0.056 * Math.sin(i * 0.34));
+    for (const side of [-1, 1])
+      vertices.push(p.x + side * tangent.z * w, 0.026, p.z - side * tangent.x * w);
+    const j = i * 2;
+    if (i) indices.push(j - 2, j - 1, j, j - 1, j + 1, j);
+    if (i % 3 === 1) {
+      const side = rng() > 0.5 ? 1 : -1;
       ball(
-        s,
-        ['#91a169', '#99a878', '#859b66'][j],
-        x + j * 0.07,
-        0.17,
-        z,
-        0.043,
-        0.12 + r() * 0.09,
-        0.032,
+        parent,
+        '#bfa47c',
+        p.x + side * tangent.z * w,
+        0.036,
+        p.z - side * tangent.x * w,
+        0.046 + rng() * 0.047,
+        0.028,
+        0.053,
+      );
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  const mesh = new T.Mesh(
+    geometry,
+    new T.MeshStandardMaterial({ color: '#e6c99a', side: T.DoubleSide }),
+  );
+  geometry.computeVertexNormals();
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+function lamp(parent, x, z) {
+  branch(parent, '#6b5039', [x, 0.01, z], [x, 1.1, z], 0.045);
+  box(parent, '#6d5140', x, 0.94, z, 0.25, 0.06, 0.25);
+  box(parent, '#ffe5a1', x, 1.09, z, 0.184, 0.28, 0.18);
+  for (const side of [-1, 1])
+    box(parent, '#71523f', x + side * 0.098, 1.09, z + 0.093, 0.026, 0.28, 0.026);
+  shape(parent, 'cone', '#52604a', x, 1.29, z, 0.228, 0.198, 0.228, 0, 0.785);
+  ball(parent, '#986942', x, 1.41, z, 0.038, 0.055, 0.038);
+}
+
+export function buildScenery(root) {
+  const r = seed(703),
+    land = group(root),
+    beds = group(root),
+    canopy = group(root);
+  const objects = {};
+  function landmark(name, build) {
+    const part = group(root);
+    build(part);
+    batch(part);
+    objects[name] = part;
+  }
+  box(land, '#a9b676', 0, -0.12, 0, 56, 0.24, 48);
+  // Low interlocking hummocks break up the lawn at the treeline.
+  for (let i = 0; i < 56; i++) {
+    const x = r() * 36 - 18,
+      z = -5.6 - r() * 9;
+    ball(land, leaves[i % 5], x, 0.01, z, 1.24 + r() * 2.53, 0.68 + r() * 1.55, 1.06 + r() * 1.86);
+    if (i % 2 === 0) fir(land, x, z, 0.86 + r() * 1.34, leaves[(i + 2) % 5]);
+  }
+  for (const [x, z, size] of [
+    [-7, -2, 1.2],
+    [-6.1, -4, 1.38],
+    [-2.25, -5, 0.92],
+    [0.25, -5.9, 0.98],
+    [6.38, -3.8, 1.37],
+    [7.4, -1.2, 1.04],
+    [-8, 2, 1.11],
+    [8.15, 3.4, 0.96],
+    [-7.5, 7.48, 0.95],
+    [8.35, 7, 1.1],
+    [-4.6, 8.8, 0.92],
+    [4.8, 9.05, 0.9],
+  ]) {
+    tree(canopy, x, z, size, r);
+  }
+  for (let i = 0; i < 15; i++)
+    fir(land, -10 + i * 1.48, -5.6 - r() * 1.9, 0.65 + r() * 0.9, leaves[i % 4]);
+  for (const sign of [-1, 1])
+    for (let i = 0; i < 14; i++) {
+      const x = sign * (7.53 + r() * 3.6),
+        z = i - 5;
+      ball(land, leaves[i % 5], x, 0, z, 1.35, 0.59 + r() * 0.6, 1.25);
+      fir(land, x, z, 1 + r() * 0.65, leaves[i % 4]);
+    }
+  for (const [points, width] of [
+    [
+      [
+        [0.5, 24],
+        [1, 19],
+        [-0.5, 16],
+        [0.28, 12],
+        [-0.42, 10],
+        [0.03, 7.1],
+        [-1.41, 5.29],
+        [-1.98, 3.47],
+        [-1.61, 1.26],
+        [-0.64, -0.26],
+        [0.13, -2.67],
+        [-0.62, -6.2],
+      ],
+      0.66,
+    ],
+    [
+      [
+        [-4.17, -1.18],
+        [-3.73, 0.07],
+        [-2.41, 0.51],
+        [-1.32, 0.53],
+        [0.58, 0.05],
+        [2.04, -0.35],
+        [3.47, -1.41],
+      ],
+      0.52,
+    ],
+    [
+      [
+        [0.53, 0.08],
+        [1.54, 1.29],
+        [2.45, 2.12],
+        [3.52, 2.44],
+        [5.7, 2.58],
+        [8.14, 2.2],
+      ],
+      0.46,
+    ],
+    [
+      [
+        [-5.25, 5.87],
+        [-4.1, 4.95],
+        [-3, 4.29],
+        [-1.47, 4.7],
+        [0.68, 5.23],
+        [2.65, 5.1],
+        [4.94, 4.13],
+      ],
+      0.4,
+    ],
+  ])
+    trail(root, points, width, r);
+  ball(land, '#c5a777', 0, 0.035, 2.51, 2.14, 0.045, 1.6);
+  ball(land, '#e4c89e', 0, 0.052, 2.51, 2.03, 0.045, 1.5);
+  for (let i = 0; i < 24; i++) {
+    const a = (2 * Math.PI * i) / 24;
+    ball(
+      land,
+      i % 2 ? '#c9b491' : '#d7bf9b',
+      2.02 * Math.cos(a),
+      0.096,
+      2.51 + 1.45 * Math.sin(a),
+      0.235,
+      0.07,
+      0.153,
+      0,
+      -a,
+    );
+  }
+  landmark('shed', (p) => {
+    cottage(p, -4.36, -2.26, 1.11);
+    cottage(p, -1.34, -4.28, 0.65);
+  });
+  landmark('greenhouse', (p) => greenhouse(p, 3.84, -2.89, 1.55));
+  landmark('orchard', (p) => {
+    tree(p, -5.8, 2.42, 0.95, r, true);
+    tree(p, -4.37, 2.39, 0.68, r, true);
+    tree(p, -6.88, 3.42, 0.79, r, true);
+  });
+  landmark('pond', (p) => pool(p, 4.79, 2.51, 1.5));
+  fence(land, -6.5, -0.19, 6, -0.1);
+  fence(land, 5.92, -1.49, 6, 0.18);
+  fence(land, -7.5, 5.19, 7, 0.15);
+  fence(land, 1.6, -4.36, 7, 0.08);
+  for (const [x, z] of [
+    [-3.17, -0.78],
+    [2.45, -1.27],
+    [-2.68, 3.98],
+    [2.55, 2.85],
+    [6.54, 3.26],
+    [0.76, -3.01],
+  ])
+    lamp(land, x, z);
+  const bench = group(land, -1.75, 0.01, -2.25);
+  bench.rotation.y = 0.25;
+  for (const side of [-1, 1]) {
+    box(bench, '#80533d', side * 0.62, 0.265, 0, 0.135, 0.53, 0.43);
+    box(bench, '#855f46', side * 0.62, 0.68, -0.22, 0.08, 0.73, 0.09);
+  }
+  for (let i = 0; i < 3; i++) box(bench, '#b98053', 0, 0.53, (i - 1) * 0.17, 1.6, 0.08, 0.15);
+  for (const y of [0.78, 0.98]) box(bench, '#c38b5e', 0, y, -0.23, 1.61, 0.155, 0.09);
+  // Clustered plantings leave clear sight lines to each door and to the desk.
+  const patches = [
+    [-6.47, -0.2],
+    [-5.36, -0.56],
+    [-3.23, -1.39],
+    [-2.57, -0.97],
+    [-1.97, -3.62],
+    [0.98, -2.75],
+    [1.76, -1.84],
+    [6.62, -1.66],
+    [6.49, -0.63],
+    [6.68, 0.03],
+    [-6.82, 1.25],
+    [-3.11, 1.71],
+    [-3.26, 2.64],
+    [-7.05, 5.19],
+    [-5.85, 5.44],
+    [-4.49, 5.77],
+    [-3.52, 5.89],
+    [-2.6, 6.66],
+    [-1.88, 7.4],
+    [0.48, 4.73],
+    [1.31, 4.15],
+    [2.04, 3.77],
+    [3.2, 3.85],
+    [5.77, 4.14],
+    [6.64, 4.11],
+    [7.07, 4.8],
+    [2.57, 0.47],
+    [4.31, 0.67],
+    [5.62, 0.81],
+    [1.75, 6.6],
+    [3.54, 6.02],
+    [4.4, 6.58],
+    [5.73, 6.49],
+    [0.23, -4.24],
+  ];
+  for (let i = 0; i < patches.length; i++) {
+    const [x, z] = patches[i],
+      s = z > 5.8 ? 1.4 : 1;
+    ball(land, '#889b5b', x, 0.036, z, 0.72 * s, 0.19 * s, 0.49 * s);
+    for (let j = 0; j < 15; j++) {
+      const a = j * 2.4;
+      ball(
+        land,
+        leaves[j % 5],
+        x + Math.cos(a) * 0.53 * s,
+        0.22 * s,
+        z + Math.sin(a) * 0.34 * s,
+        0.133 * s,
+        (0.13 + r() * 0.23) * s,
+        0.109 * s,
         0,
         a,
-        (j - 1) * 0.4,
+        0.42,
       );
-    if (i % 4 === 0) ball(s, '#ada58d', x + 0.21, 0.12, z + 0.04, 0.16, 0.088, 0.11);
-  }
-  for (const [x, z] of [
-    [0.34, 1.5],
-    [-2.57, 0.57],
-  ]) {
-    branch(s, '#736344', [x, 0.12, z], [x, 0.98, z], 0.043);
-    box(s, '#7b6748', x, 0.9, z, 0.24, 0.05, 0.22);
-    box(s, '#e4bc75', x, 1.04, z, 0.17, 0.23, 0.15);
-    for (const side of [-1, 1])
-      branch(
-        s,
-        '#7c694a',
-        [x + side * 0.086, 0.92, z + 0.085],
-        [x + side * 0.086, 1.17, z + 0.085],
-        0.014,
-      );
-    shape(s, 'cone', '#667256', x, 1.22, z, 0.19, 0.19, 0.19, 0, Math.PI / 4);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.4;
-    const x = Math.cos(a) * 4.63,
-      z = Math.sin(a) * 2.38;
-    for (let k = 0; k < 7; k++) {
-      const dx = (r() - 0.5) * 0.8,
-        dz = (r() - 0.5) * 0.57;
-      flower(s, x + dx, 0.08, z + dz, 0.43 + r() * 0.7, petals[i % 5], r() * 6.28);
     }
     for (let j = 0; j < 6; j++)
-      ball(
-        s,
-        leaves[(j + i) % 5],
-        x + (r() - 0.5) * 0.85,
-        0.16,
-        z + (r() - 0.5) * 0.62,
-        0.13,
-        0.16 + r() * 0.23,
-        0.097,
-        0,
-        r() * 5,
-        (r() - 0.5) * 0.6,
+      flower(
+        beds,
+        x + (r() - 0.5) * 0.94 * s,
+        0.16 * s,
+        z + (r() - 0.5) * 0.63 * s,
+        (0.58 + r() * 0.74) * s,
+        petals[(i + Math.floor(j / 4)) % 5],
+        r() - 0.5,
       );
   }
-  for (let i = 0; i < 12; i++) {
-    const x = -2.64 + r() * 0.98,
-      z = 1 + r() * 0.53,
-      h = 0.14 + r() * 0.19;
-    shape(s, 'rod', '#e7d2aa', x, 0.15 + h / 2, z, 0.037, h, 0.037);
-    ball(s, '#bf7558', x, 0.17 + h, z, 0.12, 0.072, 0.12);
+  for (let i = 0; i < 255; i++) {
+    const x = r() * 19 - 9.5,
+      z = r() * 13 - 5;
+    if (Math.abs(x) < 2.2 || Math.abs(z) < 0.72 || Math.hypot(x - 4.7, z - 2.5) < 2.5) continue;
+    for (let j = -1; j <= 1; j++)
+      ball(
+        land,
+        leaves[(i + 5 + j) % 5],
+        x + j * 0.051,
+        0.071,
+        z,
+        0.026,
+        0.078 + r() * 0.09,
+        0.029,
+        0,
+        0,
+        -j * 0.45,
+      );
   }
-  batch(s);
+  for (let i = 0; i < 32; i++) {
+    const a = i * 0.19635;
+    ball(
+      land,
+      ['#99947a', '#b7af8e', '#c9b995'][i % 3],
+      4.79 + Math.cos(a) * 2.38,
+      0.135,
+      2.51 + Math.sin(a) * 1.31,
+      0.126 + r() * 0.129,
+      0.112 + r() * 0.076,
+      0.126,
+    );
+  }
+  for (const [x, z] of [
+    [-3.37, 0.99],
+    [-2.61, 3.56],
+    [1.76, -0.81],
+    [6.31, 0.14],
+  ]) {
+    for (let k = 0; k < 3; k++) {
+      const sub = group(land, x + 0.186 * k, 0.025, z + r() * 0.23);
+      sub.scale.setScalar(0.64 + r() * 0.55);
+      shape(sub, 'rod', '#f5dfbb', 0, 0.13, 0, 0.071, 0.26, 0.071);
+      ball(sub, '#cc6948', 0, 0.28, 0, 0.168, 0.128, 0.168);
+      for (let j = 0; j < 4; j++)
+        ball(
+          sub,
+          '#ffedc9',
+          Math.cos(j * 1.57) * 0.107,
+          0.376,
+          Math.sin(j * 1.57) * 0.107,
+          0.025,
+          0.019,
+          0.025,
+        );
+    }
+  }
+  for (const sign of [-1, 1]) {
+    for (let j = 0; j < 7; j++) {
+      const z = 9.5 + j * 2.1,
+        x = sign * (3 + r() * 2.4);
+      ball(land, leaves[j % 5], x, 0.04, z, 1.7, 0.29, 1.55);
+      if (j % 2 === 1) tree(canopy, x, z, 1 + r() * 0.51, r, true);
+      else fir(land, x, z, 0.93 + r() * 0.6, leaves[j % 5]);
+      for (let k = 0; k < 6; k++)
+        flower(beds, x - sign * (1.28 + r() * 0.72), 0.11, z + r() * 1.4, 1 + r(), petals[j % 5]);
+    }
+    fence(land, sign * 1.85, 8.45, 8, -1.51);
+  }
+  batch(land);
+  batch(beds);
+  batch(canopy);
+  return { objects, beds, canopy };
 }

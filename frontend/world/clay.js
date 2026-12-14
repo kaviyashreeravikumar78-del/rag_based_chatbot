@@ -1,4 +1,4 @@
-import * as T from '../vendor/three.module.min.js';
+﻿import * as T from '../vendor/three.module.min.js';
 
 export { T };
 export const group = (parent, x = 0, y = 0, z = 0) => {
@@ -9,6 +9,7 @@ export const group = (parent, x = 0, y = 0, z = 0) => {
 };
 const materials = new Map();
 const geometries = {
+  small: new T.SphereGeometry(1, 9, 6),
   ball: new T.SphereGeometry(1, 14, 9),
   box: new T.BoxGeometry(1, 1, 1, 2, 2, 2),
   pot: new T.CylinderGeometry(1, 0.72, 1, 18),
@@ -39,6 +40,7 @@ function mat(color) {
   return materials.get(color);
 }
 export function shape(parent, type, color, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
+  if (type === 'ball' && Math.max(sx, sy, sz) < 0.22) type = 'small';
   const mesh = new T.Mesh(geometries[type], mat(color));
   mesh.position.set(x, y, z);
   mesh.scale.set(sx, sy, sz);

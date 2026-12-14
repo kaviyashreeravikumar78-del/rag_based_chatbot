@@ -4,13 +4,12 @@ Verified on Windows with Python 3.13.3, a local MiniLM cache and Chromium. The a
 
 | Check | Observed result |
 | --- | --- |
-| Default Python suite | 25 passed, 2 optional live tests skipped |
-| Python suite with both live flags | 27 passed, including actual MiniLM retrieval and a cited Groq answer |
+| Default Python suite after the full-screen redesign | 26 passed, 2 optional live tests skipped |
+| Earlier Python suite with both live flags | 27 passed, including actual MiniLM retrieval and a cited Groq answer |
 | Live Groq catalog and short completion | Four candidates returned. The successful request used qwen/qwen3.8-27b and reported 19 input and 3 output tokens |
-| Browser with intercepted API | Passed all five locations, journal submission, event-driven presenting pose, history dialog, lightweight graphics, reduced motion and mobile width |
-| Live browser with isolated storage | Passed upload of a synthetic TXT file, scope selection, Groq answer, expansion of its matching passage, inspection of the research journey and answer, and deletion |
-| Visual review | Inspected the five rendered desktop locations and the mobile journal. Updated heading sizes, scenery framing, materials, and the mobile history control |
-| Main library | Verified zero documents, zero chunks and zero saved facts after isolated testing |
+| Browser with intercepted API | Clicked the physical laptop, notebook, Sprout, landmarks and memory tree. Verified the walk, journal submission, draft restoration, context slider, settings, mobile layout and fallback without WebGL |
+| Live browser with isolated storage | Received a real reply through the laptop. Uploaded synthetic TXT, clicked its new plant, selected it for chat, checked the Groq answer and expanded source, verified retrieval highlighting and the pond journey, then deleted the file |
+| Visual review | Inspected the full-screen garden, desk, greenhouse, orchard, pond, cottage and phone layout. Adjusted foreground trees, labels, paths and planting positions |
 
 Controlled SDK responses exercised missing credentials, rejection, rate limits, empty completions and fallback. A small deterministic encoder covered duplicate races, source mapping, chunk overlap, rollback, PDF and DOCX parsing. The MiniLM test used an actual 384-dimensional model to distinguish a railway passage from a gardening passage. The live browser test used a separate synthetic greenhouse passage.
 
@@ -35,5 +34,5 @@ $env:BLOOM_DATA_DIR = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
 
 Run `node tests/browser_live.cjs` from a second terminal. Stop the test server with Ctrl+C and close its terminal after the check. The normal workspace uses port 8000.
 
-The browser checks cover Chromium on this computer. Mobile checks use viewport emulation. The display uses procedural geometry and a CSS fallback. The main diorama displays three recently planted documents, and the greenhouse provides benches of 12 with a complete document list below.
+The browser checks cover Chromium on this computer. Mobile checks use viewport emulation. The display uses procedural geometry and a CSS fallback. The greenhouse and orchard show 12 items per bench or grove and keep the complete lists in their panels.
 

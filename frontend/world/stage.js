@@ -1,302 +1,370 @@
-import { T, group, plant, batch, ball, branch, shape } from './clay.js';
+﻿import { plantings } from './plantings.js';
+import { atmosphere } from './ambient.js';
+import { T } from './clay.js';
 import { gardener, fieldmouse } from './characters.js';
 import { buildScenery } from './scenery.js';
+import { workstation } from './workstation.js';
 
-const states = {
-  upload_started: 'walking',
-  extraction_started: 'working',
-  chunking_started: 'working',
-  embedding_started: 'thinking',
-  indexing_completed: 'celebrating',
-  retrieval_started: 'walking',
-  retrieval_completed: 'collecting',
-  prompt_augmented: 'carrying',
-  generation_started: 'working',
-  generation_completed: 'presenting',
-  memory_saved: 'celebrating',
+// One continuous set. Positions are world-space points, also used by the HTML markers.
+const cameraTilts = { chat: 0.51, greenhouse: 0.61, orchard: 0.73, pond: 0.81, shed: 0.75 };
+const locations = {
+  garden: [0, 0.78, 0.38, 16.3],
+  chat: [0, 1.09, 2.57, 9.1],
+  greenhouse: [3.78, 1.29, -2.07, 11.4],
+  orchard: [-5.06, 1.16, 2.97, 11.6],
+  pond: [4.72, 0.41, 2.56, 11.2],
+  shed: [-4.31, 1.61, -2.11, 10.8],
+};
+const markerPoints = {
+  chat: [0, 2.14, 2.2],
+  greenhouse: [3.81, 3.64, -2.85],
+  shed: [-4.38, 3.71, -2.26],
+  orchard: [-5.01, 0.15, 4.57],
+  pond: [4.78, 0.08, 4.38],
+};
+const poses = {
+  question_received: 'thinking',
+  retrieval_started: 'collecting',
+  retrieval_completed: 'carrying',
+  prompt_augmented: 'thinking',
+  generation_started: 'typing',
+  model_attempt: 'typing',
   model_fallback: 'thinking',
+  generation_completed: 'presenting',
   operation_failed: 'resting',
 };
-export function createStage(host, selectPlant) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setClearColor(0, 0);
+
+export function createStage(host, activate) {
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.outputColorSpace = T.SRGBColorSpace;
-  host.prepend(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label', 'Interactive miniature botanical diorama');
+  const canvas = renderer.domElement;
+  canvas.setAttribute('aria-label', 'Miniature garden with an outdoor laptop');
+  host.prepend(canvas);
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-8, 8, 4, -4, 0.1, 100);
-  const light = new T.DirectionalLight('#ffedc9', 2.55);
-  light.position.set(-6, 11, 6);
-  light.castShadow = true;
-  light.shadow.mapSize.set(1024, 1024);
-  Object.assign(light.shadow.camera, { left: -8, right: 8, top: 7, bottom: -6 });
-  light.shadow.normalBias = 0.022;
-  light.shadow.bias = -0.0003;
-  scene.add(light, new T.HemisphereLight('#fff5dc', '#c7ac87', 2.1));
-  const floor = new T.Mesh(new T.PlaneGeometry(90, 90), new T.ShadowMaterial({ opacity: 0.12 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -1.02;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  let world,
-    actors = [],
-    mouse,
-    bee,
-    butterfly,
-    bird,
-    ripple,
-    plantNodes = [],
-    angle = 0.39,
-    target = 0.39,
-    place,
+    camera = new T.OrthographicCamera(-8, 8, 5, -5, 0.1, 90);
+  scene.background = new T.Color('#f5edd8');
+  scene.fog = new T.Fog('#f6efdb', 24, 34);
+  const sun = new T.DirectionalLight('#ffebcc', 2.18);
+  sun.position.set(-7, 13, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 11, bottom: -11, near: 0.5, far: 40 });
+  sun.shadow.bias = -0.00025;
+  sun.shadow.normalBias = 0.016;
+  sun.shadow.radius = 3;
+  scene.add(sun, new T.HemisphereLight('#fff8e8', '#dbba94', 1.87));
+  const { objects, canopy, beds } = buildScenery(scene);
+  const station = workstation(scene);
+  const ambient = atmosphere(scene, canopy, beds, sun);
+  const sprout = gardener(scene, 'Sprout', -1.89, 1.19);
+  const fern = gardener(scene, 'Fern', 2.69, -0.66);
+  const moss = gardener(scene, 'Moss', -3.7, 3.47);
+  const pip = fieldmouse(scene, 1.67, 3.21);
+  fern.root.scale.setScalar(0.85);
+  moss.root.scale.setScalar(0.88);
+  fern.root.rotation.y = 0.46;
+  moss.root.rotation.y = 0.75;
+  const anchors = Object.entries(markerPoints).map(([name, xyz]) => ({
+    element: document.querySelector('[data-pin="' + name + '"]'),
+    point: new T.Vector3(...xyz),
+  }));
+  const targets = new Map();
+  function pick(object, action, label, item) {
+    object.userData.hit = { action, label, item };
+    targets.set(object, object.userData.hit);
+  }
+  pick(station.laptop, 'chat', 'Chat with Sprout');
+  pick(station.notebook, 'history', 'Garden journal');
+  pick(sprout.root, 'sprout', 'Meet Sprout');
+  pick(pip.root, 'pip', 'Play with Pip');
+  pick(objects.greenhouse, 'greenhouse', 'Greenhouse');
+  pick(objects.pond, 'pond', 'Research Pond');
+  pick(objects.orchard, 'orchard', 'Memory Orchard');
+  pick(objects.shed, 'shed', 'Garden settings');
+  pick(fern.root, 'greenhouse', 'Visit Fern');
+  pick(moss.root, 'orchard', 'Visit Moss');
+  const collection = plantings(scene, station.desk, host, pick, targets);
+  const pointer = new T.Vector2(),
+    ray = new T.Raycaster();
+  const tooltip = document.querySelector('#tooltip');
+  let hovered = null;
+  const bounds = new Map(Object.values(objects).map((part) => [part, new T.Box3().setFromObject(part)]));
+  function hit(event) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set(
+      ((event.clientX - rect.left) * 2) / rect.width - 1,
+      1 - ((event.clientY - rect.top) * 2) / rect.height,
+    );
+    ray.setFromCamera(pointer, camera);
+    const nearest = ray.intersectObjects(
+      [...targets.keys()].filter((obj) => !bounds.has(obj) || ray.ray.intersectsBox(bounds.get(obj))),
+      true,
+    )[0];
+    if (!nearest) return null;
+    let obj = nearest.object;
+    while (obj && !obj.userData.hit) obj = obj.parent;
+    return obj?.userData.hit;
+  }
+  function hover(item, e) {
+    hovered = item;
+    canvas.style.cursor = item ? 'pointer' : 'default';
+    tooltip.hidden = !item;
+    if (item) {
+      tooltip.textContent = item.label;
+      tooltip.style.left = Math.min(e.clientX + 14, innerWidth - 163) + 'px';
+      tooltip.style.top = Math.max(6, e.clientY - 41) + 'px';
+    }
+  }
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') hover(hit(e), e);
+  });
+  canvas.addEventListener('pointerleave', () => hover(null));
+  canvas.addEventListener('click', (e) => {
+    const item = hit(e);
+    hover(null);
+    if (item) activate(item.action, item.item);
+  });
+
+  const path = new T.CatmullRomCurve3(
+    [
+      [-1.88, 0.045, 1.17],
+      [-2.07, 0.05, 2.09],
+      [-1.81, 0.086, 3.24],
+      [-1.12, 0.112, 3.72],
+      [-0.25, 0.13, 3.65],
+      [-0.04, 0.18, 3.31],
+    ].map((p) => new T.Vector3(...p)),
+  );
+  let place = 'garden',
+    zoom = 1,
     settings = {},
-    operation = 'idle',
-    lastOperation = 0,
-    raf = 0,
-    visible = true,
-    lastFrame = 0;
-  function cameraFit() {
-    const { width, height } = host.getBoundingClientRect();
-    if (!width || !height) return;
-    const aspect = width / height,
-      half = Math.max(3.36, 6.99 / aspect);
-    Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half });
-    camera.position.set(Math.sin(angle) * 16, 8.1, Math.cos(angle) * 16);
-    camera.lookAt(0, 1.38, 0);
-    camera.updateProjectionMatrix();
+    travel = 0,
+    lid = 0,
+    time = 0,
+    lastTime = 0,
+    frame = 0;
+  let pose = 'idle',
+    poseUntil = 0,
+    fernPose = 'idle',
+    fernUntil = 0,
+    mossUntil = 0,
+    pipUntil = 0;
+  let pipPose = 'idle',
+    playing = 0,
+    docs = [],
+    facts = [],
+    retrieved = [],
+    count = 0;
+  function updatePlots() {
+    const promote = (d) => Number(retrieved.includes(d.id));
+    const visible = place === 'greenhouse' ? docs : [...docs].sort((a, b) => promote(b) - promote(a));
     if (
-      renderer.domElement.width !== Math.floor(width * renderer.getPixelRatio()) ||
-      renderer.domElement.height !== Math.floor(height * renderer.getPixelRatio())
-    )
-      renderer.setSize(width, height, false);
-  }
-  function disposeWorld() {
-    if (!world) return;
-    world.traverse((node) => {
-      if (node.isInstancedMesh) node.dispose();
-      if (node.geometry?.type === 'LatheGeometry') node.geometry.dispose();
-    });
-    scene.remove(world);
-  }
-  function rebuild(next, documents = [], facts = []) {
-    if (place !== next) {
-      target = 0.39;
-      angle = 0.18;
-      operation = 'idle';
+      collection.sync(
+        visible.slice(0, 12),
+        facts.slice(0, 12),
+        time,
+        time < fernUntil || time < mossUntil,
+      )
+    ) {
+      renderer.shadowMap.needsUpdate = true;
     }
-    disposeWorld();
-    world = group(scene);
-    place = next;
-    host.dataset.place = place;
-    buildScenery(world, place);
-    const keeper = place === 'greenhouse' ? 'Fern' : place === 'orchard' ? 'Moss' : 'Sprout';
-    actors = [gardener(world, keeper, -0.72, 1.62)];
-    actors[0].root.scale.setScalar(0.89);
-    actors[0].root.rotation.y = 0.29;
-    mouse = fieldmouse(world, 0.07, 1.87);
-    bee = group(world);
-    ball(bee, '#c39543', 0, 0, 0, 0.089, 0.056, 0.058);
-    for (const d of [-1, 1])
-      ball(bee, '#e8debd', d * 0.046, 0.053, 0, 0.046, 0.047, 0.021, 0, 0, d * 0.32);
-    batch(bee);
-    plantNodes = [];
-    butterfly = group(world);
-    for (const sign of [-1, 1]) {
-      const wing = group(butterfly);
-      ball(wing, '#da884a', sign * 0.105, 0.01, 0, 0.11, 0.035, 0.12);
-      ball(wing, '#e8af58', sign * 0.075, 0, 0.115, 0.072, 0.027, 0.079);
-      ball(wing, '#784736', sign * 0.132, 0.035, -0.017, 0.027, 0.015, 0.035);
-      batch(wing);
-    }
-    bird = group(world, -3.56, 0.99, 0.98);
-    ball(bird, '#697e88', 0, 0, 0, 0.17, 0.14, 0.12);
-    ball(bird, '#8194a1', 0.115, 0.12, 0, 0.11, 0.108, 0.1);
-    ball(bird, '#dba162', 0.22, 0.107, 0.009, 0.074, 0.035, 0.043);
-    ball(bird, '#333126', 0.146, 0.15, 0.085, 0.018, 0.018, 0.018);
-    ball(bird, '#536e75', -0.168, 0.055, 0, 0.133, 0.046, 0.05, 0, 0, -0.33);
-    batch(bird);
-    ripple = shape(
-      world,
-      'ring',
-      '#c0d4bb',
-      place === 'pond' ? 1.89 : 3.55,
-      0.265,
-      place === 'pond' ? 0.52 : 1.16,
-      0.2,
-      0.1,
-      0.025,
-      Math.PI / 2,
-    );
-    ripple.visible = place === 'pond' || place === 'garden';
-    const items =
-      place === 'greenhouse'
-        ? documents
-        : place === 'orchard'
-          ? facts
-          : place === 'garden'
-            ? documents.slice(0, 3)
-            : [];
-    items.slice(0, 12).forEach((item, i) => {
-      const x = place === 'garden' ? 1.25 + i * 0.5 : -3.0 + (i % 6) * 0.96,
-        z = place === 'garden' ? -0.12 : 1.68 + Math.floor(i / 6) * 0.62;
-      const variation = parseInt(String(item.id).slice(0, 6), 16) || 0;
-      const p = plant(
-        world,
-        x,
-        0.13,
-        z,
-        0.72 + (variation % 7) * 0.04,
-        ['#769352', '#718b81', '#99a268', '#4d7858', '#80a064'][variation % 5],
-      );
-      p.rotation.y = variation % 6;
-      if (place === 'orchard') {
-        branch(p, '#82674b', [0, 0.48, 0], [0, 1.32, 0], 0.085);
-        for (let j = 0; j < 4; j++)
-          ball(
-            p,
-            '#7c955e',
-            Math.cos(j * 2) * 0.18,
-            1.24 + j * 0.1,
-            Math.sin(j * 2) * 0.18,
-            0.29,
-            0.33,
-            0.26,
-          );
-      }
-      batch(p);
-      p.userData.item = item;
-      plantNodes.push(p);
-    });
-    renderer.shadowMap.needsUpdate = true;
-    draw(performance.now(), true);
   }
-  function paused() {
-    return (
-      !visible ||
-      document.hidden ||
-      settings.animations === false ||
-      settings.reduced_motion ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
+  const view = new T.Vector3(...locations.garden.slice(0, 3));
+  let span = 0,
+    shift = 0,
+    tilt = 0.59,
+    yaw = 0.135;
+  const media = matchMedia('(prefers-reduced-motion: reduce)');
+  const paused = () => settings.animations === false || settings.reduced_motion || media.matches;
+  function compose(dt, snap) {
+    const width = host.clientWidth,
+      height = host.clientHeight;
+    if (!width || !height) return;
+    const ratio = width / height,
+      focus = place !== 'garden',
+      mobile = width <= 760;
+    const [x, y, z, size] = locations[place];
+    const easing = snap ? 1 : 1 - Math.exp(-dt * 5.2);
+    const desired = focus
+      ? Math.max(size, ratio * 5.6)
+      : Math.max(ratio < 0.79 ? 13.65 : 16.15, ratio * 10.24) / zoom;
+    view.lerp(new T.Vector3(x, y, z), easing);
+    span += (desired - span) * easing;
+    const panelWidth = document.querySelector('#workspace').offsetWidth;
+    shift += ((focus && !mobile ? (panelWidth + 24) / (2 * width) : 0) - shift) * easing;
+    tilt += ((focus ? cameraTilts[place] : ratio < 1 ? 0.91 : 0.59) - tilt) * easing;
+    yaw += ((place === 'chat' ? -0.56 : place === 'shed' ? 0.38 : 0.125) - yaw) * easing;
+    camera.left = span * (-0.5 + shift);
+    camera.right = span * (0.5 + shift);
+    camera.top = span / (2 * ratio);
+    camera.bottom = -camera.top;
+    camera.position
+      .set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt))
+      .multiplyScalar(22)
+      .add(view);
+    camera.lookAt(view);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    if (focus) return;
+    const positions = anchors.map(({ point, element }) => {
+      const pos = point.clone().project(camera);
+      const pad = element.offsetWidth / 2 + 8;
+      const left = T.MathUtils.clamp(width * (pos.x * 0.5 + 0.5), pad, width - pad);
+      const nearTools = left + pad > width - (mobile ? 154 : 184) || left - pad < (mobile ? 164 : 215);
+      const minimum = element.offsetHeight + (nearTools ? (mobile ? 66 : 86) : 12);
+      const below = ['pond', 'orchard'].includes(element.dataset.pin);
+      const max =
+        height - element.offsetHeight - (below && Math.abs(left - width * 0.5) < pad + 179 ? 83 : 17);
+      return { element, left, top: T.MathUtils.clamp(height * (0.5 - pos.y * 0.5), minimum, max) };
+    });
+    for (const { element, left, top } of positions) {
+      element.style.left = left + 'px';
+      element.style.top = top + 'px';
+    }
+  }
+  function move(dt, snap) {
+    const goal = place === 'chat' ? 1 : 0;
+    const previous = travel;
+    travel = snap
+      ? goal
+      : travel + Math.sign(goal - travel) * Math.min(Math.abs(goal - travel), dt * 0.74);
+    lid += (goal - lid) * (snap ? 1 : 1 - Math.exp(-dt * 6));
+    station.update(lid, hovered?.action === 'chat' || (goal && travel < 1));
+    const moving = travel !== goal;
+    sprout.root.position.copy(path.getPointAt(travel));
+    const direction = path.getTangentAt(travel);
+    const turn = moving
+      ? Math.atan2(direction.x, direction.z) + (travel < previous ? Math.PI : 0)
+      : goal
+        ? Math.PI - 0.22
+        : 0.44;
+    const change = turn - sprout.root.rotation.y;
+    sprout.root.rotation.y +=
+      Math.atan2(Math.sin(change), Math.cos(change)) * (snap ? 1 : 1 - Math.exp(-dt * 13));
+    if (time > poseUntil) pose = 'idle';
+    sprout.update(time, moving ? 'walking' : pose, travel === 1, count > 0);
+    ambient(time, settings.graphics === 'light');
+    collection.update(time, snap);
+    fern.update(time, time < fernUntil ? fernPose : 'idle');
+    const tending = time < mossUntil;
+    moss.root.rotation.y +=
+      ((tending ? -1.07 : 0.75) - moss.root.rotation.y) * (snap ? 1 : 1 - Math.exp(-dt * 5));
+    moss.update(time, tending ? 'working' : 'idle');
+    pip.update(time, time < pipUntil ? pipPose : 'idle');
+    if (previous !== travel && (!moving || Math.floor(travel * 4) !== Math.floor(previous * 4)))
+      renderer.shadowMap.needsUpdate = true;
+    if (host.dataset.walking !== String(moving)) host.dataset.walking = String(moving);
   }
   function draw(now, force = false) {
-    cancelAnimationFrame(raf);
-    if (!world) return;
-    const reduced = paused(),
-      interval = settings.graphics === 'light' ? 100 : 40;
-    if (force || now - lastFrame >= interval) {
-      const t = reduced ? 0 : now / 1000;
-      if (['presenting', 'celebrating', 'resting'].includes(operation) && now - lastOperation > 4200)
-        operation = 'idle';
-      actors.forEach((a) => a.update(t, operation));
-      mouse.update(t, operation);
-      bee.position.set(
-        2 + Math.sin(t * 1.1) * 0.7,
-        1.1 + Math.sin(t * 2.1) * 0.12,
-        1.67 + Math.cos(t * 0.83) * 0.4,
-      );
-      butterfly.position.set(
-        -2.93 + Math.cos(t * 0.68) * 0.68,
-        1.45 + Math.sin(t * 1.2) * 0.33,
-        1.46 + Math.sin(t * 0.58) * 0.56,
-      );
-      butterfly.children.forEach(
-        (wing, i) => (wing.rotation.z = (i ? 1 : -1) * (0.64 + 0.47 * Math.sin(t * 11))),
-      );
-      bird.rotation.y = Math.sin(t * 0.85) * 0.38;
-      bird.position.y = 0.997 + 0.025 * Math.sin(t * 3);
-      ripple.scale.x = 0.22 + 0.052 * Math.sin(t * 2);
-      ripple.scale.y = ripple.scale.x * 0.65;
-      angle = reduced ? target : angle + (target - angle) * 0.15;
-      cameraFit();
+    cancelAnimationFrame(frame);
+    if (document.hidden || renderer.getContext().isContextLost()) return;
+    const frozen = paused();
+    if (force || now - lastTime >= (settings.graphics === 'light' ? 90 : 32)) {
+      const dt = Math.min(0.25, (now - lastTime) / 1000);
+      if (!frozen) time += dt;
+      lastTime = now;
+      const snap = frozen || !span;
+      compose(dt, snap);
+      move(dt, snap);
       renderer.render(scene, camera);
-      lastFrame = now;
     }
-    if (!reduced) raf = requestAnimationFrame(draw);
+    if (!frozen) frame = requestAnimationFrame(draw);
   }
-  const observer = new ResizeObserver(() => draw(performance.now(), true));
-  observer.observe(host);
-  new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
-    draw(performance.now(), true);
-  }).observe(host);
-  document.addEventListener('visibilitychange', () => draw(performance.now(), true));
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () =>
-    draw(performance.now(), true),
-  );
-  let pointerStart = null;
-  host.addEventListener('pointerdown', (e) => {
-    if (e.target === renderer.domElement) pointerStart = e.clientX;
+  function redraw() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame((now) => draw(now, true));
+  }
+  function resize() {
+    renderer.setSize(host.clientWidth, host.clientHeight, false);
+    redraw();
+  }
+  new ResizeObserver(resize).observe(host);
+  document.addEventListener('visibilitychange', redraw);
+  media.addEventListener('change', redraw);
+  canvas.addEventListener('webglcontextlost', () => {
+    document.body.classList.add('fallback');
+    hover(null);
   });
-  host.addEventListener('pointerup', (e) => {
-    if (pointerStart === null) return;
-    const dx = e.clientX - pointerStart;
-    pointerStart = null;
-    if (Math.abs(dx) > 8) {
-      target += dx * 0.006;
-      draw(performance.now(), true);
-      return;
-    }
-    const b = host.getBoundingClientRect(),
-      ray = new T.Raycaster();
-    ray.setFromCamera(
-      new T.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, (-(e.clientY - b.top) / b.height) * 2 + 1),
-      camera,
-    );
-    for (const p of plantNodes)
-      if (ray.intersectObject(p, true).length) {
-        selectPlant(place === 'garden' ? 'greenhouse' : place, p.userData.item);
+  canvas.addEventListener('webglcontextrestored', () => {
+    document.body.classList.remove('fallback');
+    renderer.shadowMap.needsUpdate = true;
+    resize();
+  });
+  renderer.shadowMap.needsUpdate = true;
+  return {
+    configure(value) {
+      const previous = settings;
+      settings = value;
+      if (previous.graphics === value.graphics && span) {
+        if (previous.animations !== value.animations || previous.reduced_motion !== value.reduced_motion)
+          redraw();
         return;
       }
-    if (place === 'garden') {
-      const pick = new T.Vector3();
-      if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -0.7), pick)) {
-        if (pick.x > 0.7 && pick.x < 3.6 && pick.z < -0.1 && pick.z > -2.7) location.hash = 'greenhouse';
-        else if (pick.x > 1.2 && pick.x < 4.7 && pick.z > 0 && pick.z < 2.4) location.hash = 'pond';
-        else if (pick.x < -2.5 && pick.x > -4.6 && Math.abs(pick.z) < 2) location.hash = 'orchard';
-      }
-    }
-  });
-  return {
-    rebuild,
-    configure(value) {
-      settings = value;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, settings.graphics === 'light' ? 1 : 1.6));
-      renderer.shadowMap.enabled = settings.graphics !== 'light';
-      draw(performance.now(), true);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, value.graphics === 'light' ? 0.8 : 1.45));
+      renderer.shadowMap.enabled = value.graphics !== 'light';
+      renderer.shadowMap.needsUpdate = true;
+      resize();
     },
-    turn(d) {
-      target += d * 0.38;
-      draw(performance.now(), true);
+    visit(next) {
+      place = next;
+      host.dataset.place = next;
+      hover(null);
+      redraw();
+    },
+    zoom(delta) {
+      zoom = delta ? T.MathUtils.clamp(zoom + delta, 0.85, 1.42) : 1;
+      redraw();
+    },
+    play() {
+      pipPose = ['stretching', 'celebrating', 'resting'][playing++ % 3];
+      pipUntil = time + 1.9;
+      redraw();
+    },
+    sync(documents, memories) {
+      docs = documents;
+      facts = memories;
+      updatePlots();
+      redraw();
     },
     event(name, payload = {}) {
-      operation = states[name] || operation;
-      lastOperation = performance.now();
-      host.dataset.state = operation;
-      if (name === 'model_fallback' && place === 'garden' && actors.length === 1) {
-        const helper = gardener(world, 'Fern', 0.85, 1.29);
-        helper.root.scale.setScalar(0.85);
-        actors.push(helper);
+      if (name === 'retrieval_completed' || name === 'question_received' || name === 'session_changed') {
+        retrieved = payload.document_ids || [];
+        count = payload.count || 0;
+        updatePlots();
+        collection.passages(retrieved, count, time);
       }
-      if (name === 'question_received' && actors.length > 1) {
-        const helper = actors.pop();
-        helper.root.traverse((node) => {
-          if (node.isInstancedMesh) node.dispose();
-        });
-        world.remove(helper.root);
+      if (name === 'session_changed') {
+        poseUntil = 0;
+        pose = 'idle';
       }
-      if (name === 'retrieval_completed' || name === 'generation_completed') {
-        const hits = new Set(payload.document_ids || (payload.sources || []).map((s) => s.document_id));
-        plantNodes.forEach((p) => {
-          if (p.userData.marker) p.userData.marker.visible = hits.has(p.userData.item.id);
-          else if (hits.has(p.userData.item.id))
-            p.userData.marker = shape(p, 'ring', '#e8bc65', 0, 0.5, 0, 0.44, 0.44, 0.22, Math.PI / 2);
-        });
+      if (
+        ['upload_started', 'extraction_started', 'chunking_started', 'embedding_started'].includes(name)
+      ) {
+        fernPose = name === 'embedding_started' ? 'thinking' : 'working';
+        fernUntil = Infinity;
       }
-      draw(performance.now(), true);
+      if (name === 'indexing_completed') {
+        fernPose = 'working';
+        fernUntil = time + 2.6;
+        if (payload.document) {
+          docs = [payload.document, ...docs.filter((d) => d.id !== payload.document.id)];
+          updatePlots();
+        }
+      }
+      if (name === 'memory_saved') mossUntil = time + 3;
+      if (name === 'operation_failed') fernUntil = 0;
+      if (name === 'generation_completed') {
+        pipPose = 'celebrating';
+        pipUntil = time + 1.4;
+      }
+      if (poses[name]) {
+        pose = poses[name];
+        poseUntil = ['generation_completed', 'operation_failed'].includes(name) ? time + 3 : Infinity;
+        host.dataset.state = pose;
+      }
+      if (paused() && name !== 'model_usage') redraw();
     },
   };
 }
