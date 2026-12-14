@@ -16,6 +16,12 @@ def client(tmp_path):
     return TestClient(create_app(tmp_path), base_url="http://localhost")
 
 
+def test_local_health_check(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
 def test_new_workspace_context_and_settings(client):
     assert client.get("/api/documents").json() == []
     session = client.post("/api/sessions").json()["id"]

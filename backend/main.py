@@ -107,6 +107,10 @@ def create_app(directory, *, models=None, encoder=None):
         return StreamingResponse(iter(queue.get, None), media_type="application/x-ndjson",
                                  headers={"X-Accel-Buffering": "no"})
 
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
     @app.get("/api/settings")
     def settings():
         return state.settings()
