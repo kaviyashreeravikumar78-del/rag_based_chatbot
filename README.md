@@ -81,7 +81,9 @@ Set `BLOOM_BROWSER` to an installed Chrome executable if you prefer that browser
 
 ## Scope
 
-PDF extraction requires a text layer. Apply OCR externally to scanned pages. DOCX and TXT citations use passages and available section metadata. A similarity score measures semantic proximity, and a valid citation number identifies a real passage. Read the cited text to evaluate whether it supports a generated claim. The app streams processing events and delivers each completed answer in one message.
+BLOOM automatically reads scanned PDF pages with local English OCR. Upload the PDF in the greenhouse as usual. For a previously indexed PDF with skipped scans, open the cottage and choose **Rebuild index**. Printed English works best. Verify important numbers or names against the original page, especially with faint scans or handwriting. OCR uses PyMuPDF and the bundled Tesseract language model in `backend/tessdata/`.
+
+DOCX and TXT citations use passages and available section metadata. A similarity score measures semantic proximity, and a valid citation number identifies a real passage. Read the cited text to evaluate whether it supports a generated claim. The app streams processing events and delivers each completed answer in one message.
 
 See [the development guide](DEVELOPMENT_GUIDE.md) for the code walkthrough and [verification notes](docs/verification.md) for executed checks.
 

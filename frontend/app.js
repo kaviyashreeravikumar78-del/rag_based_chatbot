@@ -369,9 +369,11 @@ const verbs = {
 };
 function processing(ev) {
   stage?.event(ev.event, ev);
-  if (verbs[ev.event]) {
-    state.status =
-      ev.event === 'retrieval_completed' && !ev.count ? 'No matching passages found.' : verbs[ev.event];
+  let message = verbs[ev.event];
+  if (ev.event === 'ocr_started') message = `Reading page ${ev.page} of ${ev.page_count} with local OCR…`;
+  if (ev.event === 'retrieval_completed' && !ev.count) message = 'No matching passages found.';
+  if (message) {
+    state.status = message;
     const status = $('.activity');
     if (status) status.textContent = state.status;
   }

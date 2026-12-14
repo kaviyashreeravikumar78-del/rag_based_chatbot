@@ -59,7 +59,9 @@ Fern receives one or more uploads. `backend/extraction.py` checks size and safe 
 | DOCX | Paragraphs, heading-delimited sections, table text | Available heading and filename |
 | TXT | Decoded text with normalized whitespace | Filename and chunk ID |
 
-An empty PDF page can be skipped while preserving later page numbers. A PDF containing only scans prompts the user to apply OCR externally. DOCX is a ZIP container. Bounding the expanded input protects the local process from excessive work. TXT supports UTF-8, BOM-marked UTF-16 and Windows-1252 with control-character checks.
+PDF extraction uses selectable text first. For a page with content but no readable text, or a large scan with a short selectable footer, PyMuPDF runs local English OCR with the bundled Tesseract model. The upload stream reports the page being read. Recognized text follows the same chunking and citation path as native text. Blank pages are skipped without changing later page numbers. Rebuilding the index refreshes extraction warnings.
+
+DOCX is a ZIP container. Bounding the expanded input protects the local process from excessive work. TXT supports UTF-8, BOM-marked UTF-16 and Windows-1252 with control-character checks.
 
 ## 6. Split text into passages
 

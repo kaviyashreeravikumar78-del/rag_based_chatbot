@@ -1,7 +1,7 @@
 """Bounded document extraction. Pages and sections survive chunking as source metadata."""
 from dataclasses import dataclass
 from io import BytesIO
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 import re
 import unicodedata
 import zipfile
@@ -10,6 +10,7 @@ import zipfile
 MAX_BYTES = 16 * 1024 * 1024
 MAX_TEXT = 2_000_000
 MAX_PAGES = 2000
+TESSDATA = Path(__file__).resolve().parent / "tessdata"
 
 
 class LibraryError(ValueError):
@@ -46,11 +47,37 @@ def clean(text):
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"[^\S\n]+", " ", text)).strip()
 
 
-def _pdf(blob):
+def _needs_ocr(page, text):
+    if not text:
+        return bool(page.get_contents())
+    # Some scans include a selectable page number or footer over the image.
+    if len(text) > 100:
+        return False
+    bounds = page.cropbox
+    return any((bounds & image["bbox"]).get_area() >= bounds.get_area() * .6
+               for image in page.get_image_info())
+
+
+def _ocr_page(page):
+    # Bound both dimensions and total pixels before rendering large PDF pages.
+    width, height = page.rect.width, page.rect.height
+    if width <= 0 or height <= 0:
+        return ""
+    dpi = int(min(250, 72 * 4800 / max(width, height),
+                  72 * (8_000_000 / (width * height)) ** .5))
+    if dpi < 1:
+        raise LibraryError("The PDF page is too large for OCR. Resize it and try again.", 413)
+    if not (TESSDATA / "eng.traineddata").is_file():
+        raise LibraryError("Restore backend/tessdata/eng.traineddata to enable English OCR.", 503)
+    textpage = page.get_textpage_ocr(language="eng", full=True, dpi=dpi, tessdata=str(TESSDATA))
+    return clean(page.get_text(textpage=textpage, sort=True))
+
+
+def _pdf(blob, emit=None):
     import pymupdf
     if b"%PDF-" not in blob[:1024]:
         raise LibraryError("The file does not contain a PDF header.")
-    parts, empty, total = [], [], 0
+    parts, empty, failed, total = [], [], [], 0
     with pymupdf.open(stream=blob, filetype="pdf") as doc:
         if doc.needs_pass:
             raise LibraryError("This PDF is password protected. Upload an unlocked copy.")
@@ -59,16 +86,37 @@ def _pdf(blob):
         count = len(doc)
         for i, page in enumerate(doc, 1):
             text = clean(page.get_text(sort=True))
+            if not text.strip("\ufffd \n\t"):
+                text = ""
+            if _needs_ocr(page, text):
+                if emit:
+                    emit("ocr_started", {"page": i, "page_count": count})
+                try:
+                    recognized = _ocr_page(page)
+                except LibraryError:
+                    raise
+                except (RuntimeError, ValueError, OSError):
+                    failed.append(i)
+                    recognized = ""
+                if not text:
+                    text = recognized
+                elif len(recognized) > len(text):
+                    text = recognized if text in recognized else f"{text}\n{recognized}"
             if text:
                 total += len(text)
                 if total > MAX_TEXT:
                     raise LibraryError("Extracted text exceeds the two-million character limit.", 413)
                 parts.append(Part(text, page=i))
-            else:
+            elif not failed or failed[-1] != i:
                 empty.append(i)
     if not parts:
-        raise LibraryError("This PDF has no extractable text. For scanned pages, apply OCR before uploading.")
+        if failed:
+            raise LibraryError("Local OCR failed. Check the English OCR model and retry.", 503)
+        raise LibraryError("This PDF has no extractable text. Try a clearer scan of printed English text.")
     warnings = []
+    if failed:
+        warnings.append("OCR failed on PDF pages " + ", ".join(map(str, failed[:20])) +
+                        ". Only selectable text was kept on those pages.")
     if empty:
         pages = ", ".join(str(i) for i in empty[:20])
         suffix = " and more" if len(empty) > 20 else ""
@@ -127,9 +175,12 @@ def _txt(blob):
     raise LibraryError("Save the TXT file as UTF-8, UTF-16 with BOM or Windows-1252.")
 
 
-def extract(kind, blob):
+def extract(kind, blob, emit=None):
     try:
-        parts, count, warnings = {"pdf": _pdf, "docx": _docx, "txt": _txt}[kind](blob)
+        if kind == "pdf":
+            parts, count, warnings = _pdf(blob, emit)
+        else:
+            parts, count, warnings = {"docx": _docx, "txt": _txt}[kind](blob)
     except LibraryError:
         raise
     except ImportError:

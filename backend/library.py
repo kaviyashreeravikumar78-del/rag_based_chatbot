@@ -90,7 +90,7 @@ class Library:
 
     def _prepare(self, kind, content, size, overlap, emit):
         emit("extraction_started", {})
-        parts, pages, warnings = extract(kind, content)
+        parts, pages, warnings = extract(kind, content, emit)
         emit("extraction_completed", {"warnings": warnings, "page_count": pages})
         emit("chunking_started", {})
         chunks = split_parts(parts, self.encoder, size, overlap)
@@ -164,7 +164,10 @@ class Library:
             db.execute("BEGIN IMMEDIATE")
             db.execute("DELETE FROM chunks")
             for row in db.execute("SELECT id,file_type,content FROM documents"):
-                _, _, items = self._prepare(row["file_type"], row["content"], chunk_size, chunk_overlap, emit)
+                pages, warnings, items = self._prepare(
+                    row["file_type"], row["content"], chunk_size, chunk_overlap, emit)
+                db.execute("UPDATE documents SET page_count=?, warnings=? WHERE id=?",
+                           (pages, json.dumps(warnings), row["id"]))
                 self._save_chunks(db, row["id"], items)
             self._publish(db)
         emit("indexing_completed", self.stats())

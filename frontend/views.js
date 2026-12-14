@@ -158,7 +158,7 @@ export function greenhouse(s) {
     head('Planting bench', 'house') +
     '<div class="body"><button type="button" class="upload" id="drop" data-action="upload">' +
     icon('upload', 26) +
-    '<strong>Drop documents here or browse files</strong><small>PDF, TXT and DOCX · 16 MiB per file · 64 MiB per batch</small></button><p class="help">Embeddings stay on this device. Document chat sends selected passages to Groq.</p>' +
+    '<strong>Drop documents here or browse files</strong><small>PDF, TXT and DOCX · 16 MiB per file · 64 MiB per batch</small></button><p class="help">Scanned PDFs use English OCR automatically. OCR and embeddings run on this device. Document chat sends selected passages to Groq.</p>' +
     (s.status ? '<p class="activity" role="status">' + e(s.status) + '</p>' : '') +
     (s.error ? '<p class="error" role="alert">' + e(s.error) + '</p>' : '') +
     '<div class="row between"><h3>Your plants</h3>' +

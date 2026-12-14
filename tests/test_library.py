@@ -99,6 +99,56 @@ def test_pdf_empty_pages_and_source_numbers(lib):
     assert lib.search("orchid")[0]["page"] == 2
 
 
+def scanned_pdf(*, mixed=False, footer=False):
+    """Produce an in-memory scan with no embedded text layer in the body."""
+    import pymupdf
+    with pymupdf.open() as source, pymupdf.open() as pdf:
+        original = source.new_page(width=420, height=200)
+        original.insert_text((30, 76), "Orchids bloom in winter.", fontsize=22)
+        if mixed:
+            pdf.new_page().insert_text((40, 40), "Ferns like shade.")
+        scan = pdf.new_page(width=420, height=200)
+        scan.insert_image(scan.rect, pixmap=original.get_pixmap(dpi=200))
+        assert not scan.get_text()
+        if footer:
+            scan.insert_text((180, 180), "Page 2")
+        return pdf.tobytes(deflate=True)
+
+
+@pytest.mark.parametrize("mixed,footer", [(False, False), (True, False), (True, True)])
+def test_ocr_search_and_page_citation(lib, mixed, footer):
+    events = []
+    doc = lib.add("scan.pdf", scanned_pdf(mixed=mixed, footer=footer),
+                  emit=lambda name, data: events.append((name, data)))
+    number = 2 if mixed else 1
+    assert doc["page_count"] == number and not doc["warnings"]
+    assert [data for name, data in events if name == "ocr_started"] == [
+        {"page": number, "page_count": number}]
+    hit = lib.search("orchid", threshold=.9)[0]
+    assert hit["page"] == number and "orchids bloom in winter" in hit["text"].lower()
+    if mixed:
+        assert lib.search("fern", threshold=.9)[0]["page"] == 1
+
+
+def test_ocr_rebuild_recovers_skipped_pages(lib, monkeypatch):
+    from backend import extraction
+    with monkeypatch.context() as patch:
+        patch.setattr(extraction, "_ocr_page", lambda page: "")
+        doc = lib.add("old.pdf", scanned_pdf(mixed=True))
+    assert doc["warnings"] and doc["chunk_count"] == 1
+    lib.rebuild()
+    updated = lib.preview(doc["id"])
+    assert not updated["warnings"] and updated["chunk_count"] == 2
+    assert "winter" in updated["text"].lower()
+
+
+def test_missing_ocr_model_leaves_index_unchanged(lib, monkeypatch, tmp_path):
+    monkeypatch.setattr("backend.extraction.TESSDATA", tmp_path)
+    with pytest.raises(LibraryError, match="eng.traineddata"):
+        lib.add("scan.pdf", scanned_pdf())
+    assert not lib.documents()
+
+
 def test_docx_sections_and_tables(lib):
     from docx import Document
     doc = Document()

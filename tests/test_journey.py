@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from backend.chat_service import guarded_answer, retrieval_question
 from backend.main import create_app
-from test_library import ToyEncoder
+from test_library import ToyEncoder, scanned_pdf
 
 
 def records(response):
@@ -56,6 +56,24 @@ def test_journal_and_citations(tmp_path):
         assert client.delete(f"/api/facts/{fact['id']}?purge=true").is_success
         assert not client.get("/api/facts").json()
         assert len(client.get(f"/api/sessions/{sid}/messages").json()) == 2
+
+
+def test_scanned_pdf_upload_and_document_source(tmp_path):
+    encoder = None if os.getenv("BLOOM_TEST_LIVE_EMBEDDINGS") == "1" else ToyEncoder()
+    app = create_app(tmp_path, models=ControlledModel(), encoder=encoder)
+    with TestClient(app, base_url="http://localhost") as client:
+        events = records(client.post("/api/documents", files={
+            "files": ("orchids.pdf", scanned_pdf(mixed=True), "application/pdf"),
+        }))
+        assert {"event": "ocr_started", "page": 2, "page_count": 2} in events
+        assert events[-1]["event"] == "indexing_completed", events[-1]
+        session = client.post("/api/sessions").json()["id"]
+        reply = records(client.post("/api/chat", json={
+            "session_id": session, "mode": "document", "question": "When do orchids bloom?",
+        }))[-1]
+        source = reply["sources"][0]
+        assert source["filename"] == "orchids.pdf" and source["page"] == 2
+        assert "winter" in source["text"].lower()
 
 
 def test_rewrite_and_invalid_citation():
