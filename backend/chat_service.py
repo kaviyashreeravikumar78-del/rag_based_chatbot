@@ -60,7 +60,8 @@ def respond(request, memory, library, models, state, emit):
             state.model_event(name, payload)
         # Persist the route and timing. Full prompts and raw provider errors stay private.
         step = {"event": name, "elapsed_ms": round((perf_counter() - start) * 1000)}
-        for key in ("query", "question", "model", "count"):
+        for key in ("query", "question", "model", "count", "dimensions", "input_tokens",
+                    "output_tokens", "answer"):
             if key in payload:
                 value = payload[key]
                 step[key] = redact(value)[:1000] if isinstance(value, str) else value
